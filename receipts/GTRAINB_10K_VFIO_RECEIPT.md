@@ -25,3 +25,16 @@
 - **Artifacts (Spark static ELF `not a dynamic executable`):**
   - `build/gtrain4sp_live` SHA-256: `0285c04c81c1fa50294e1e38c56ef88bdcaeb57d9d7752b6cd89b9b0087ab9a3`
   - `build/gtrain4sp_live.sass.bin` (`1,728 B`) SHA-256: `66cc6c9b10bc1df74ae0f79e42656531a70b9a6d1d2545e7232072f1883321af`
+
+## Live Driverless GB10 VFIO 2:4-Sparse `OMMA.SF.SP.168128` Neural Training (`src/gtrain4sp_train.om`)
+
+- **Verdict:** `PASS` · **Scope:** `FULL_WORKLOAD_GPU_PASS` · **Metadata:** `workload_kind=training`, `model=gtrain4sp_om_syntax.om4s`, `layers=1`, `tokens=38528`, `payload_bytes=816`, `live_gpu_launches=430` · **Telemetry:** `XID_BEFORE=0`, `XID_AFTER=0`, `XID_DELTA=0`, `DMESG_FAULTS=0`, `NVIDIA_MODS=0`, `fault=0x00000000`.
+- **Window & Holder:** Exclusive quiet `spark-window` `20261130T044117Z-61f5de` (`omega-vfio-compute 64 --reflex` `PID 75277`, `/tmp/omega_vfio_kern.shm`, `0` `nvidia*` modules, `0` CUDA, `0` C, `0` `libc`, `0` Python, `0` Wolfram).
+- **Hardware Parity Gate (Step 0):** `2,048 / 2,048` live Blackwell SM121 `OMMA.SF.SP.168128` `f32` logits matched exact host reference with **`parity_bad=0`** (`0` ULP error), confirming SM121 `E2M1` 2:4 pair-sparsity (`E=0x44444444` keeps `k % 8 in {0,1,2,3}`, prunes `{4,5,6,7}`, `1,024 / 2,048` active 4-bit weights).
+- **Real `.om` Corpus Training (`src/omega_crystal_1p.om`, `24,568` train / `8,192` unseen held-out, `16` syntax classes, `B=128` × `301` steps):**
+  - **Train Loss Curve:** `2.772` (step 0, `7.81%` acc) → `2.388` (step 60, `23.43%`) → `1.776` (step 120, `47.65%`) → **`1.703 nats`** (step 300, `42.18%` acc, `-38.6%`).
+  - **Unseen Held-Out Eval (executed live on GB10 `OMMA.SF.SP.168128`, `8,192` samples):** **`2.772 -> 1.937 nats`** (`-0.835 nats`, **`-30.1%`**), accuracy **`34.44% -> 39.10%`**.
+- **Artifacts (Spark static ELF `not a dynamic executable`):**
+  - `build/gtrain4sp_train` SHA-256: `3b0b39c29e78ffc3058da00c4b799fa2d7e1a7a5ed736a1dfa74e112656c3660`
+  - `build/gtrain4sp_train.sass.bin` (`816 B`) SHA-256: `70c482b71604de42ef9f4a5fb2a7da9a437db7a08078850905a4789346938192`
+  - `build/gtrain4sp_om_syntax.om4s` (`704 B` trained 2:4-sparse NVFP4 checkpoint) SHA-256: `9635eb9fbb6c2a8d066013e955c6eb21aaf5cae233f5a139c6f632294f7d33a5`
