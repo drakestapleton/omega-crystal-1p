@@ -14,3 +14,14 @@
 - **Fix:** Raised `ollm-gb10-vfio` pool from `8 GiB` (`16 PD0s`, which hit `stage 39 err -22`) to **`24 GiB` (`48 PD0s`)** (`build/ollm-gb10-vfio-24g`, `2.0 MiB` static ELF, `gmmu_5lvl_ok bytes=25769803776` in `210 ms`).
 - **Run (`spark-window` `20261130T031617Z-47f404`, `OLLM_NVFP4=1`, `0` `nvidia*` modules, `0` CUDA):** Trained `15,833,472`-param looped-core `OLLMCK03` (`B=64, T=256 = 16,384` toks/step) for **`1,000` steps (`16,384,000` tokens)**: `T 200 = 1.285217`, `T 400 = 1.225571`, `T 600 = 1.469812`, `T 800 = 1.302481`, `T 1000 = 1.363148 nats`.
 - **Saved Checkpoint & Exact `f64` Eval:** `train_ollm/crystal_1p_15m_nv4.ck` (`363 MiB`, SHA-256 `172f749d05ba950b8bbd5955768ea302061964e18e1b4293359193c515f4f941`), `ollm-cert eval` (`W=4`): **`1.910594 nats` (`1.334543 bpb`)**, `XID_DELTA=0`. *(Honest note: unshuffled sequential corpus without Arboris rehearsal slightly overfit vs. `1.825` baseline; `pkill`ing before `gsp_unload_ok` reset the SoC and is now captured as a permanent guardrail in `nvidia-gb10/SKILL.md` `e82df50`.)*
+
+## Live Driverless GB10 VFIO DRAM-Backed 2:4-Sparse `OMMA.SF.SP.168128` (`src/gtrain4sp_live.om`)
+
+- **Verdict:** `PASS` · **Scope:** `FULL_WORKLOAD_GPU_PASS` · **Metadata:** `workload_kind=gemm`, `kernel=gtrain4sp_live`, `payload_bytes=1728`, `insns=108`, `omma_sp=16`, `ldg_e=21`, `bad_insns=0` (`nvdisasm -b SM121`) · **Telemetry:** `XID_BEFORE=0`, `XID_AFTER=0`, `XID_DELTA=0`, `DMESG_FAULTS=0`, `NVIDIA_MODS=0`, `fault=0x00000000`.
+- **Window & Holder:** Exclusive quiet `spark-window` `20261130T041415Z-e3a543` (`omega-vfio-compute 64 --reflex` `PID 93084`, `/tmp/omega_vfio_kern.shm`, `0` `nvidia*` modules, `0` CUDA, `0` C, `0` `libc`, `0` Python, `0` Wolfram).
+- **Double-Buffered Software Pipeline:** Ping-pong async `LDG.E.128` + `LDG.E` inside the K-loop on scoreboards `0` & `2` (`96` GPRs, `192` warps, `128` threads/CTA) overlapped directly with `16 x OMMA.SF.SP.168128.F32.E2M1.E2M1.UE4M3.4X` per loop iteration (`2` K-tiles/branch).
+- **Adversarial Negative Controls (`3/3` PASS):** `csz=100` rejected (`status=22`); `A=0` exact `0.0` (`1,552/1,552`, `bad=0`); `1x` vs `2x` scale linearity (`128.0 = 0x43000000` vs `256.0 = 0x43800000`, `1,552/1,552`, `bad=0`).
+- **Live Measured Performance:** `4,096` K-tiles × `20` iterations = **`4,123,168,604,160` FLOPs** in **`10,831 us` (`10.831 ms`)** = **`380.68 TFLOPS`** (DRAM/L2-coupled with `LDG.E.128` in every K-tile), **`1,552/1,552` exact `f32` (`262144.0 = 0x48800000`, `bad=0`)**.
+- **Artifacts (Spark static ELF `not a dynamic executable`):**
+  - `build/gtrain4sp_live` SHA-256: `0285c04c81c1fa50294e1e38c56ef88bdcaeb57d9d7752b6cd89b9b0087ab9a3`
+  - `build/gtrain4sp_live.sass.bin` (`1,728 B`) SHA-256: `66cc6c9b10bc1df74ae0f79e42656531a70b9a6d1d2545e7232072f1883321af`
