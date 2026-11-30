@@ -42,3 +42,19 @@
   - `build/gtrain4sp_train` SHA-256: `473538ec8af480dc9df7dc2e319c8129684cb4447a1a8f35b9660ff236f1a7e2`
   - `build/gtrain4sp_train.sass.bin` (`816 B`) SHA-256: `70c482b71604de42ef9f4a5fb2a7da9a437db7a08078850905a4789346938192`
   - `build/gtrain4sp_om_syntax.om4s` (`704 B` trained 2:4-sparse NVFP4 checkpoint) SHA-256: `8057b05526582203e733b4d519331a2c25a16f04118b59d64f103ca08eb8d1d3`
+
+## Live 32-Expert Top-2 MR-MoE 2:4-Sparse `OMMA.SF.SP.168128` Training on `.om` + Waldo Material (`src/gtrain35b_mrmoe.om`)
+
+- **Verdict:** `PASS` · **Scope:** `FULL_WORKLOAD_GPU_PASS` · **Metadata:** `workload_kind=training`, `model=mrmoe32_sp24.om4m`, `experts=32`, `topk=2`, `parallel_experts_per_launch=16`, `tokens=384000`, `payload_bytes=752`, `live_gpu_launches=16109` · **Telemetry:** `XID_BEFORE=0`, `XID_AFTER=0`, `XID_DELTA=0`, `DMESG_FAULTS=0`, `NVIDIA_MODS=0`, `fault_sum=0`.
+- **Window & Holder:** Exclusive quiet `spark-window` `20261130T051451Z-5af3c4` (`omega-vfio-compute 64 --reflex` `PID 75277`, `/tmp/omega_vfio_kern.shm`, `0` `nvidia*` modules, `0` CUDA, `0` C, `0` `libc`, `0` Python, `0` Wolfram).
+- **35B-Scale Memory Spec (Architectural Projection, Not 35B Trained Here):** `35,165,241,344` total routed params / `1,098,913,792` active per token (`32x` fewer FLOPs/tok than dense 35B) = `9.89 GiB` in 2:4-sparse NVFP4 (fits `128 GiB` Spark). **Live trained model here:** `32`-expert Top-2 MR-MoE (`65,536` master weights / `32,768` active 2:4-sparse E2M1 weights, `16` distinct experts executed in parallel per `OMMA.SF.SP.168128` launch).
+- **Hardware Parity & Expert Routing:** `2,048 / 2,048` live `f32` logits matched exact host reference (`parity_bad=0`, `0` ULP); **`32 / 32` active experts** (zero router collapse).
+- **Mixed `.om` + Waldo Corpus (`build/mrmoe_waldo_om_corpus.txt`, `65,536 B`, SHA-256 `250fd8faab475f1c7b878ac434e24f57807d6bf21525258b17baaaf0bba11020`):** `49,144 B` train (`src/omega_crystal_1p.om` + OpenWALDO provenance/reports + Waldo `math_physics_base.jsonl` + `arxiv_abstracts_000.jsonl`) / `8,192 B` unseen `.om` held-out / `8,192 B` unseen Waldo held-out (zero overlap).
+- **Convergence (`3,000` steps, `384,000` contexts, `16,109` live GPU launches in `7,737 ms` = `49,631` tok/s wall, `gpu_avg = 10.801 us`):**
+  - **Train:** `2.772` (`7.81%`, step 0) → `1.246` (`60.93%`, 1.2k) → **`0.730 nats` (`79.68%`, 2.4k)** → `0.952` (`74.21%`, 3k).
+  - **Unseen `.om` Held-Out (live GB10):** **`2.772 -> 1.795 nats`** (`-35.2%`), top-1 **`26.78% -> 45.71%`** (`+7.46%` over 1-expert model).
+  - **Unseen Waldo Held-Out (live GB10):** **`2.772 -> 1.818 nats`** (`-34.4%`), top-1 **`11.77% -> 43.90%`** (`3.73x` lift).
+- **Artifacts (Spark static ELF `not a dynamic executable`):**
+  - `build/gtrain35b_mrmoe` SHA-256: `9988da482c259a1373db100b0ce0b6e569e75931220aab132be11b9e0ce8bdb0`
+  - `build/gtrain35b_mrmoe.sass.bin` (`752 B`) SHA-256: `7be32c23681457bfde46acea8f629331fbc86188803fe7ddb3b74db0761db322`
+  - `build/mrmoe32_sp24.om4m` (`2,112 B`) SHA-256: `4639e4bbe189b93e8d4a078eca05ec5b6580d03c3f7c5e5537fca3ff69a5efac`
