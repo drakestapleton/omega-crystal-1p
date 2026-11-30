@@ -21,6 +21,8 @@
 
 | **`gtrain35b_mrmoe` Live 32-Expert Top-2 2:4-Sparse MR-MoE on `.om` + Waldo (`src/gtrain35b_mrmoe.om`)** | **PASS (See Receipt)** | See [`receipts/GTRAINB_10K_VFIO_RECEIPT.md`](receipts/GTRAINB_10K_VFIO_RECEIPT.md): `spark-window` `20261130T051451Z-5af3c4` (`0` `nvidia*` modules, `XID_DELTA=0`, `fault_sum=0`), **`16` distinct 2:4-sparse experts in parallel per `OMMA.SF.SP.168128` launch** (`752 B` SASS, `parity_bad=0/2,048`, `32/32` active experts, `16,109` live GPU launches in `7.737 s` = `49,631` tok/s, `gpu_avg=10.801 us`): unseen `.om` held-out **`2.772 -> 1.795 nats`** (`45.71%` acc), unseen Waldo math/physics/arXiv held-out **`2.772 -> 1.818 nats`** (`11.77% -> 43.90%` acc, `3.73x` lift). |
 
+| **`gtrain_bundle_moe` 12-Gen Dual-Phase 384-Expert Bundled MR-MoE + 35B Research Catalog** | **PASS (See Catalog + Lean 4)** | See [`receipts/RESEARCH_CATALOG_35B_SCALING.md`](receipts/RESEARCH_CATALOG_35B_SCALING.md): `spark-window` `20261130T052659Z-2d900c` (`0` `nvidia*` modules, `XID_DELTA=0`, `fault_sum=0`), **`12/12` generations accepted (`384` bundled 2:4-sparse experts)** across **`332,323` live GB10 `OMMA.SF.SP.168128` launches** in **`164.673 s`** at **`69.64 W` mean / `80 W` peak (`11,467.8 J`, `gpu_avg=9.550 us`)**, Dual-Phase `0`-ULP parity (`0x44444444` + `0xeeeeeeee`): unseen `.om` **`1.094 nats` / `66.62%`** (`-1.125 nats` / `+33.68%` vs full-precision dense FP32 8-expert Top-2 MoE `2.219 / 32.94%`), unseen Waldo **`1.342 nats` / `58.07%`** (`-0.429 nats` / `+17.03%` vs FP32 MoE `1.771 / 41.04%`). Lean 4.36.0 [`proofs/BundledMRMoEProofs.lean`](proofs/BundledMRMoEProofs.lean) `7/7` theorems (`0 sorry`, `0 native_decide`). |
+
 ## Quick Start
 
 ```sh
