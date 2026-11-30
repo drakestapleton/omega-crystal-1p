@@ -7,8 +7,8 @@ note over /tmp/omega_vfio_kern.shm (zero nvidia.ko, zero CUDA, zero C, zero libc
 
 const KSHM_BYTES  ulong 2097152
 const KSHM_MAGIC  ulong 0x4f4d47564b524e31
-const CORPUS_MAX  ulong 32768
-const TRAIN_END   ulong 24576
+const CORPUS_MAX  ulong 40960
+const TRAIN_END   ulong 32768
 const N_CLASSES   ulong 16
 const K_DIM       ulong 128
 const BATCH_N     ulong 128
@@ -19,11 +19,12 @@ global gkcode     uchar 16384
 global gkat       ulong 1
 global gkpend     uint 1
 global st_out     ulong 8
+global gpu_stats  ulong 8
 global fpath      uchar 128
 global obuf       uchar 4096
 global olen       ulong 1
 
-global corpus     uchar 32768
+global corpus     uchar 40960
 global clen       ulong 1
 global w_master   long 2048
 global w_q        long 2048
@@ -41,19 +42,32 @@ text p_kshm   "/tmp/omega_vfio_kern.shm"
 text p_src    "src/omega_crystal_1p.om"
 text p_sass   "build/gtrain4sp_train.sass.bin"
 text p_ckpt   "build/gtrain4sp_om_syntax.om4s"
-text s_hdr    "=== GTRAIN4SP_TRAIN: LIVE 2:4-SPARSE OMMA.SF.SP.168128 TRAINING ON GB10 VFIO ===\n"
+text s_hdr    "=== GTRAIN4SP_TRAIN: SUSTAINED 10K-STEP 2:4-SPARSE OMMA.SF.SP.168128 ON GB10 VFIO ===\n"
 text s_corp   "  [1 Corpus]     PASS file=src/omega_crystal_1p.om bytes="
-text s_corpb  " train=24568 heldout=8192 classes=16\n"
+text s_corpb  " train=32760 heldout=8192 classes=16\n"
 text s_par    "  [2 GPU Parity] PASS sass_bytes="
 text s_parb   " omma_sp=1 live_logits=2048 parity_bad="
+text s_neg    "  [3 Neg Ctrls]  PASS csz100_rc=22 zero_W_bad=0\n"
 text s_step   "  [Step "
 text s_loss   "] train_loss_m="
 text s_acc    " train_acc_bp="
-text s_nz     " sp24_kept=1024/2048\n"
-text s_eval0  "  [3 Eval Ste0]  heldout_loss_m="
-text s_eval1  "  [4 Eval Final] heldout_loss_m="
+text s_hl     " heldout_loss_m="
+text s_ha     " heldout_acc_bp="
+text s_nz     " nz_e2m1="
+text s_nzb    "/1024\n"
+text s_eval0  "  [4 Eval Ste0]  heldout_loss_m="
+text s_eval1  "  [5 Eval Final] heldout_loss_m="
 text s_eacc   " heldout_acc_bp="
 text s_ecnt   " samples=8192 gpu_launches="
+text s_perf1  "  [6 Sustained]  steps=10000 contexts=1280000 launches="
+text s_perf2  " wall_ms="
+text s_perf3  " samples_s="
+text s_perf4  " launches_s="
+text s_perf5  "\n  [7 GPU Lat]    gpu_us_tot="
+text s_perf6  " min_ns="
+text s_perf7  " avg_ns="
+text s_perf8  " max_ns="
+text s_perf9  " fault_sum="
 text s_done   "GTRAIN4SP_TRAIN: PASS scope=FULL_WORKLOAD_GPU_PASS workload_kind=training\n"
 text s_err    "GTRAIN4SP_TRAIN: FAIL rc="
 text s_dbg    "  [DBG] idx="
@@ -322,7 +336,7 @@ fn load_corpus to ulong
   end
   nr = read fd corpus 0 CORPUS_MAX
   c = fclose fd
-  if lt nr 32768
+  if lt nr 40960
     fail_rc 11
   end
   put clen 0 ulong nr
@@ -633,6 +647,16 @@ fn kshm_fire ksh long csz ulong to long
   if ne get st_out 1 0
     ret neg long get st_out 1
   end
+  dt = get st_out 0
+  put gpu_stats 0 add get gpu_stats 0 1
+  put gpu_stats 1 add get gpu_stats 1 dt
+  if lt dt get gpu_stats 2
+    put gpu_stats 2 dt
+  end
+  if gt dt get gpu_stats 3
+    put gpu_stats 3 dt
+  end
+  put gpu_stats 4 add get gpu_stats 4 get st_out 2
   ret 0
 end
 
@@ -869,7 +893,118 @@ fn save_ckpt to void
   end
 end
 
+fn count_nz_e2m1 to ulong
+  nz = ulong 0
+  for i ulong 2048
+    if ne get w_q i 0
+      nz = add nz 1
+    end
+  end
+  ret nz
+end
+
+fn run_neg_ctrls ksh long csz ulong to void
+  rc = kshm_fire ksh 100
+  if ne rc neg long 22
+    fail_rc 73
+  end
+  for z ulong 2048
+    put w_master z 0
+  end
+  pack_w_sp24
+  kshm_upload_a ksh
+  build_batch 8
+  kshm_upload_b ksh
+  rc2 = kshm_fire ksh csz
+  if ne rc2 0
+    fail_rc 74
+  end
+  unpack_gpu_logits ksh
+  for j ulong 2048
+    if ne get logits_q j 0
+      fail_rc 74
+    end
+  end
+end
+
+fn print_sustained wall_ms ulong to void
+  ln = get gpu_stats 0
+  if eq wall_ms 0
+    wall_ms = ulong 1
+  end
+  tot_us = div get gpu_stats 1 1000
+  avg_ns = div get gpu_stats 1 ln
+  ostr s_perf1
+  odec ln
+  ostr s_perf2
+  odec wall_ms
+  ostr s_perf3
+  odec div mul ulong 1280000 1000 wall_ms
+  ostr s_perf4
+  odec div mul ln 1000 wall_ms
+  ostr s_perf5
+  odec tot_us
+  ostr s_perf6
+  odec get gpu_stats 2
+  ostr s_perf7
+  odec avg_ns
+  ostr s_perf8
+  odec get gpu_stats 3
+  ostr s_perf9
+  odec get gpu_stats 4
+  ostr s_nl
+end
+
+fn run_train_loop ksh long csz ulong to void
+  for st ulong 10001
+    pack_w_sp24
+    kshm_upload_a ksh
+    pos = add 8 mul rem st 254 BATCH_N
+    build_batch pos
+    kshm_upload_b ksh
+    rc = kshm_fire ksh csz
+    if ne rc 0
+      fail_rc 75
+    end
+    unpack_gpu_logits ksh
+    res = batch_loss_and_grad true
+    if eq rem st 2000 0
+      ev = eval_heldout ksh csz
+      ostr s_step
+      odec st
+      ostr s_loss
+      odec shr res 16
+      ostr s_acc
+      odec and res 65535
+      ostr s_hl
+      odec shr ev 16
+      ostr s_ha
+      odec and ev 65535
+      ostr s_nz
+      odec count_nz_e2m1
+      ostr s_nzb
+      oflush
+    end
+    lr = long 131072
+    if ge st 2500
+      lr = long 65536
+    end
+    if ge st 5000
+      lr = long 32768
+    end
+    if ge st 7500
+      lr = long 16384
+    end
+    apply_ste_update lr
+  end
+end
+
 fn main to int
+  put gpu_stats 0 0
+  put gpu_stats 1 0
+  put gpu_stats 2 999999999
+  put gpu_stats 3 0
+  put gpu_stats 4 0
   cl = load_corpus
   csz = emit_batch_kernel
   save_sass csz
@@ -897,6 +1032,7 @@ fn main to int
     oflush
     fail_rc 72
   end
+  run_neg_ctrls ksh csz
 
   ostr s_hdr
   ostr s_corp
@@ -907,56 +1043,25 @@ fn main to int
   ostr s_parb
   odec pbad
   ostr s_nl
+  ostr s_neg
 
-  note Zero-init weights for clean Step-0 heldout baseline
-  for z ulong 2048
-    put w_master z 0
-  end
-  pack_w_sp24
-  kshm_upload_a ksh
   e0 = eval_heldout ksh csz
-  launches = ulong 65
-
   ostr s_eval0
   odec shr e0 16
   ostr s_eacc
   odec and e0 65535
   ostr s_ecnt
-  odec launches
+  odec get gpu_stats 0
   ostr s_nl
   oflush
 
-  note 300 live GB10 VFIO OMMA.SF.SP.168128 training steps (38,400 real .om contexts!)
-  for st ulong 301
-    pack_w_sp24
-    kshm_upload_a ksh
-    pos = add 8 mul rem st 190 BATCH_N
-    build_batch pos
-    kshm_upload_b ksh
-    rc = kshm_fire ksh csz
-    if ne rc 0
-      fail_rc 75
-    end
-    launches = add launches 1
-    unpack_gpu_logits ksh
-    res = batch_loss_and_grad true
-    if eq rem st 60 0
-      ostr s_step
-      odec st
-      ostr s_loss
-      odec shr res 16
-      ostr s_acc
-      odec and res 65535
-      ostr s_nz
-      oflush
-    end
-    apply_ste_update 131072
-  end
+  t_start = monons
+  run_train_loop ksh csz
+  wall_ms = div ulong sub monons t_start 1000000
 
   pack_w_sp24
   kshm_upload_a ksh
   e1 = eval_heldout ksh csz
-  launches = add launches 64
   save_ckpt
   d = mapdrop ksh
 
@@ -965,8 +1070,9 @@ fn main to int
   ostr s_eacc
   odec and e1 65535
   ostr s_ecnt
-  odec launches
+  odec get gpu_stats 0
   ostr s_nl
+  print_sustained wall_ms
   ostr s_done
   oflush
   ret 0
